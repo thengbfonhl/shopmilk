@@ -94,14 +94,18 @@
 
                                     <!-- Content -->
                                     <div class="flex flex-col flex-grow text-center px-2">
-                                        <div class="flex justify-center text-yellow-400 text-sm mb-2">
-                                            <c:if test="${product.views != null}">
-                                                <c:forEach begin="1" end="${product.views}" step="1"><i class="ph-fill ph-star"></i></c:forEach>
-                                                <c:forEach begin="${product.views}" end="4" step="1"><i class="ph-fill ph-star text-gray-200"></i></c:forEach>
-                                            </c:if>
-                                            <c:if test="${product.views == null}">
-                                                <i class="ph-fill ph-star text-gray-200"></i><i class="ph-fill ph-star text-gray-200"></i><i class="ph-fill ph-star text-gray-200"></i><i class="ph-fill ph-star text-gray-200"></i><i class="ph-fill ph-star text-gray-200"></i>
-                                            </c:if>
+                                        <div class="flex items-center justify-center gap-2 text-xs mb-2">
+                                            <div class="flex text-yellow-400">
+                                                <i class="ph-fill ph-star"></i>
+                                                <i class="ph-fill ph-star"></i>
+                                                <i class="ph-fill ph-star"></i>
+                                                <i class="ph-fill ph-star"></i>
+                                                <i class="ph-fill ph-star"></i>
+                                            </div>
+                                            <span class="text-gray-300">•</span>
+                                            <span class="inline-flex items-center text-gray-500 font-medium">
+                                                <i class="ph ph-eye text-brand-DEFAULT mr-1 text-sm"></i> ${product.views != null ? product.views : 0} lượt xem
+                                            </span>
                                         </div>
                                         <a href="productDetail?cateID=${product.category.id}&productID=${product.id}" class="text-lg font-bold text-gray-800 hover:text-brand-DEFAULT transition-colors mb-2 line-clamp-2">${product.name}</a>
                                         <div class="mt-auto pt-4 pb-2">

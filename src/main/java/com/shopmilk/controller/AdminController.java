@@ -53,17 +53,7 @@ public class AdminController {
 	// =========================================================
 	// DASHBOARD
 	// =========================================================
-	@Autowired
-	private javax.persistence.EntityManager em;
 
-	@javax.annotation.PostConstruct
-	@org.springframework.transaction.annotation.Transactional
-	public void fixDb() {
-		try {
-			em.createNativeQuery("ALTER TABLE orders MODIFY COLUMN status INT(11) NOT NULL DEFAULT 0").executeUpdate();
-		} catch (Exception e) {
-		}
-	}
 
 	@GetMapping("")
 	public String index(ModelMap model) {

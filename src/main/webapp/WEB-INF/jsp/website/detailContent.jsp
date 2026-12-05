@@ -59,6 +59,10 @@
                             <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star text-gray-300"></i>
                             <span class="text-gray-500 text-xs ml-2 font-medium">(128 Đánh giá)</span>
                         </div>
+                        <span class="text-gray-300">•</span>
+                        <span class="text-gray-500 text-xs font-medium flex items-center">
+                            <i class="ph ph-eye mr-1 text-sm text-brand-DEFAULT"></i> ${product.views != null ? product.views : 0} lượt xem
+                        </span>
                     </div>
 
                     <!-- Title & Price -->

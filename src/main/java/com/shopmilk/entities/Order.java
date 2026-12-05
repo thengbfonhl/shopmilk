@@ -110,7 +110,7 @@ public class Order implements java.io.Serializable {
 	}
 
 	@Temporal(TemporalType.DATE)
-	@Column(name = "date", nullable = false, length = 10)
+	@Column(name = "order_date", nullable = false)
 	public Date getDate() {
 		return this.date;
 	}

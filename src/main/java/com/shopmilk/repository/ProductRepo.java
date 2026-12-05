@@ -35,7 +35,7 @@ public interface ProductRepo extends JpaRepository<Product, Integer> {
         "WHERE o.status = 2 " +
         "GROUP BY p.id, p.name, p.image " +
         "ORDER BY total_sold DESC " +
-        "LIMIT ?1")
+        "FETCH FIRST ?1 ROWS ONLY")
     List<Object> getTopBestSellers(int limit);
 
     // Tổng số lượng đã bán theo từng sản phẩm (cho thống kê)
@@ -46,6 +46,6 @@ public interface ProductRepo extends JpaRepository<Product, Integer> {
         "LEFT JOIN orders o ON o.id = od.order_id AND o.status = 2 " +
         "GROUP BY p.id, p.name, p.quantity " +
         "ORDER BY sold DESC " +
-        "LIMIT ?1")
+        "FETCH FIRST ?1 ROWS ONLY")
     List<Object[]> getProductStockAndSold(int limit);
 }

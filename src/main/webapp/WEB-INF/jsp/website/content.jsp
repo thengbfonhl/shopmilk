@@ -177,6 +177,19 @@
                             </div>
                         </div>
                         <div class="flex flex-col flex-grow text-center px-2">
+                            <div class="flex items-center justify-center gap-2 text-xs mb-2">
+                                <div class="flex text-yellow-400">
+                                    <i class="ph-fill ph-star"></i>
+                                    <i class="ph-fill ph-star"></i>
+                                    <i class="ph-fill ph-star"></i>
+                                    <i class="ph-fill ph-star"></i>
+                                    <i class="ph-fill ph-star"></i>
+                                </div>
+                                <span class="text-gray-300">•</span>
+                                <span class="inline-flex items-center text-gray-500 font-medium">
+                                    <i class="ph ph-eye text-brand-DEFAULT mr-1 text-sm"></i> ${product.views != null ? product.views : 0} lượt xem
+                                </span>
+                            </div>
                             <a href="productDetail?cateID=${product.category.id}&productID=${product.id}" class="text-lg font-bold text-gray-800 hover:text-brand-DEFAULT transition-colors mb-2 line-clamp-2">${product.name}</a>
                             <div class="mt-auto pt-4 flex justify-center items-center">
                                 <span class="text-xl font-extrabold text-brand-DEFAULT">${product.price} VNĐ</span>

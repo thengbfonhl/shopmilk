@@ -52,7 +52,7 @@ public class Category implements java.io.Serializable {
 		this.id = id;
 	}
 
-	@Column(name = "name", nullable = false, length = 50, columnDefinition="VARCHAR(255) COLLATE utf8_bin")
+	@Column(name = "name", nullable = false, length = 50)
 	public String getName() {
 		return this.name;
 	}
