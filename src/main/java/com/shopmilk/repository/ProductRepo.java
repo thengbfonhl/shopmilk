@@ -26,25 +26,25 @@ public interface ProductRepo extends JpaRepository<Product, Integer> {
     // Tìm sản phẩm theo tên chính xác (có thể trùng tên, nên lấy bản ghi đầu tiên theo id)
     Product findFirstByNameOrderByIdAsc(String name);
 
-    // Top N sản phẩm bán chạy nhất (tổng quantity từ order_details, đơn đã hoàn thành)
+    // Top N sản phẩm bán chạy nhất (tổng quantity từ ORDER_DETAILS, đơn đã hoàn thành)
     @Query(nativeQuery = true, value =
-        "SELECT p.id, p.name, p.image, SUM(od.quantity) as total_sold " +
-        "FROM products p " +
-        "JOIN order_details od ON p.id = od.product_id " +
-        "JOIN orders o ON o.id = od.order_id " +
-        "WHERE o.status = 2 " +
-        "GROUP BY p.id, p.name, p.image " +
+        "SELECT p.ID, p.NAME, p.IMAGE, SUM(od.QUANTITY) as total_sold " +
+        "FROM PRODUCTS p " +
+        "JOIN ORDER_DETAILS od ON p.ID = od.PRODUCT_ID " +
+        "JOIN ORDERS o ON o.ID = od.ORDER_ID " +
+        "WHERE o.STATUS = 2 " +
+        "GROUP BY p.ID, p.NAME, p.IMAGE " +
         "ORDER BY total_sold DESC " +
         "FETCH FIRST ?1 ROWS ONLY")
     List<Object> getTopBestSellers(int limit);
 
     // Tổng số lượng đã bán theo từng sản phẩm (cho thống kê)
     @Query(nativeQuery = true, value =
-        "SELECT p.id, p.name, p.quantity as stock, COALESCE(SUM(od.quantity), 0) as sold " +
-        "FROM products p " +
-        "LEFT JOIN order_details od ON p.id = od.product_id " +
-        "LEFT JOIN orders o ON o.id = od.order_id AND o.status = 2 " +
-        "GROUP BY p.id, p.name, p.quantity " +
+        "SELECT p.ID, p.NAME, p.QUANTITY as stock, COALESCE(SUM(od.QUANTITY), 0) as sold " +
+        "FROM PRODUCTS p " +
+        "LEFT JOIN ORDER_DETAILS od ON p.ID = od.PRODUCT_ID " +
+        "LEFT JOIN ORDERS o ON o.ID = od.ORDER_ID AND o.STATUS = 2 " +
+        "GROUP BY p.ID, p.NAME, p.QUANTITY " +
         "ORDER BY sold DESC " +
         "FETCH FIRST ?1 ROWS ONLY")
     List<Object[]> getProductStockAndSold(int limit);

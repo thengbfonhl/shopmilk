@@ -1,7 +1,9 @@
 package com.shopmilk.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -36,8 +38,17 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             .antMatchers("/css/**", "/js/**", "/img/**", "/vendor/**",
                          "/fonts/**", "/summernote-0.8.18-dist/**").permitAll()
 
-            // các url /admin/** cần đăng nhập
-            .antMatchers("/admin/**").authenticated()
+            .antMatchers("/login", "/register", "/save-ac", "/password", "/password/**").permitAll()
+
+            // Chỉ tài khoản có role ADMIN mới được vào bất kỳ trang quản trị nào.
+            .antMatchers("/admin", "/admin/**").hasRole("ADMIN")
+
+            .and()
+            .exceptionHandling()
+            .authenticationEntryPoint((request, response, exception) ->
+                    response.sendRedirect(request.getContextPath() + "/"))
+            .accessDeniedHandler((request, response, exception) ->
+                    response.sendRedirect(request.getContextPath() + "/"))
 
             .and()
             .logout()
@@ -54,6 +65,12 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             .defaultSuccessUrl("/home", true)
             .failureUrl("/login?login_error=true")
             .permitAll();
+    }
+
+    @Bean
+    @Override
+    public AuthenticationManager authenticationManagerBean() throws Exception {
+        return super.authenticationManagerBean();
     }
 
     // đổi pass thật sang hash code tại đây

@@ -88,6 +88,12 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
               ></i>
               Thông Tin Khách Hàng
             </h2>
+            <!-- <c:if test="${not empty loggedInUser}">
+              <div class="mb-6 flex items-center gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-DEFAULT border border-brand-100">
+                <i class="ph-fill ph-info text-lg shrink-0"></i>
+                <span>Đã điền sẵn thông tin từ tài khoản <strong>${loggedInUser.mail}</strong> (bạn có thể chỉnh sửa trước khi đặt hàng).</span>
+              </div>
+            </c:if> -->
             <form:form
               id="orderForm"
               modelAttribute="orderForm"
@@ -265,60 +271,101 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
             1000,
           );
         });
-        var items = paypal.minicart.cart.items(),
-          cartTotal = paypal.minicart.cart.total(),
-          productPrice = 0,
-          quantity = 0;
+        function renderCheckoutItems(list, totalAmount) {
+          var cartDetailEl = document.getElementById("cartDetail");
+          var orderFormEl = document.getElementById("orderForm");
+          // Xóa các dòng item cũ (giữ lại dòng header đầu tiên)
+          while (cartDetailEl.rows.length > 1) {
+            cartDetailEl.deleteRow(1);
+          }
+          // Xóa các hidden input productName* / productQuantity* cũ nếu có
+          $(orderFormEl).find('input[name^="productName"], input[name^="productQuantity"]').remove();
 
-        // Cập nhật badge
-        if (typeof updateCartBadge === 'function') updateCartBadge();
+          if (list && list.length > 0) {
+            for (var i = 0; i < list.length; i++) {
+              var qty = list[i].quantity;
+              var price = list[i].price;
+              var name = list[i].name;
+              var formattedPrice = Number(price).toLocaleString("vi-VN");
 
-        if (items.length > 0) {
-          for (var i = 0; i < items.length; i++) {
-            quantity = items[i].get("quantity");
-            productPrice = items[i].get("amount");
-            var formattedPrice = Number(productPrice).toLocaleString("vi-VN");
+              cartDetailEl.innerHTML +=
+                "<tr> <td>" +
+                (i + 1) +
+                "</td> <td>" +
+                name +
+                "</td> <td>" +
+                formattedPrice +
+                " đ</td> <td>" +
+                qty +
+                "</td> </tr>";
 
-            document.getElementById("cartDetail").innerHTML +=
-              "<tr> <td>" +
-              (i + 1) +
-              "</td> <td>" +
-              items[i].get("item_name") +
-              "</td> <td>" +
-              formattedPrice +
-              " đ</td> <td>" +
-              quantity +
-              "</td> </tr>";
-
-            document.getElementById("orderForm").innerHTML +=
-              '<input type="hidden" value="' +
-              items[i].get("item_name") +
-              '" name="productName' +
-              (i + 1) +
-              '" />' +
-              '<input type="hidden" value="' +
-              quantity +
-              '" name="productQuantity' +
-              (i + 1) +
-              '" />';
+              orderFormEl.innerHTML +=
+                '<input type="hidden" value="' +
+                name +
+                '" name="productName' +
+                (i + 1) +
+                '" />' +
+                '<input type="hidden" value="' +
+                qty +
+                '" name="productQuantity' +
+                (i + 1) +
+                '" />';
+            }
           }
 
           var noProductInCart = document.getElementById("noProductInCart");
           if (noProductInCart) {
-            noProductInCart.value = items.length;
+            noProductInCart.value = list ? list.length : 0;
+          }
+
+          var mainCartTotal = document.getElementById("TotalCart");
+          if (mainCartTotal) {
+            mainCartTotal.innerHTML =
+              Number(totalAmount || 0).toLocaleString("vi-VN") + " đ";
+          }
+
+          var orderTotalInput = document.getElementById("orderTotal");
+          if (orderTotalInput) {
+            orderTotalInput.value = totalAmount || 0;
           }
         }
 
-        var mainCartTotal = document.getElementById("TotalCart");
-        if (mainCartTotal) {
-          mainCartTotal.innerHTML =
-            Number(cartTotal).toLocaleString("vi-VN") + " đ";
+        function renderFromMinicart() {
+          var items = paypal.minicart.cart.items();
+          var cartTotal = paypal.minicart.cart.total();
+          var mapped = [];
+          for (var i = 0; i < items.length; i++) {
+            mapped.push({
+              name: items[i].get("item_name"),
+              price: items[i].get("amount"),
+              quantity: items[i].get("quantity")
+            });
+          }
+          renderCheckoutItems(mapped, cartTotal);
         }
 
-        var orderTotalInput = document.getElementById("orderTotal");
-        if (orderTotalInput) {
-          orderTotalInput.value = cartTotal;
+        if (typeof isUserAuthenticated !== "undefined" && isUserAuthenticated) {
+          fetch("${pageContext.request.contextPath}/api/cart", { credentials: "same-origin" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (data && data.authenticated && Array.isArray(data.items) && data.items.length > 0) {
+                var mapped = data.items.map(function (it) {
+                  return { name: it.productName, price: it.price, quantity: it.quantity };
+                });
+                renderCheckoutItems(mapped, data.totalPrice);
+              } else {
+                renderFromMinicart();
+              }
+            })
+            .catch(function () {
+              renderFromMinicart();
+            });
+        } else {
+          renderFromMinicart();
         }
+
+        // Cập nhật badge
+        if (typeof updateCartBadge === 'function') updateCartBadge();
       });
     </script>
   </body>

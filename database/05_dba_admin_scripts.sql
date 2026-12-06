@@ -95,14 +95,18 @@ CREATE ROLE QUAN_LY_ROLE;
 
 -- 3.2 Gán quyền cho các Role:
 -- Role Bán hàng chỉ được xem sản phẩm và thêm đơn hàng:
-GRANT SELECT ON shopmilk_admin.products TO BAN_HANG_ROLE;
-GRANT SELECT, INSERT ON shopmilk_admin.orders TO BAN_HANG_ROLE;
-GRANT SELECT, INSERT ON shopmilk_admin.order_details TO BAN_HANG_ROLE;
+GRANT SELECT ON shopmilk_admin.PRODUCTS TO BAN_HANG_ROLE;
+GRANT SELECT, INSERT ON shopmilk_admin.ORDERS TO BAN_HANG_ROLE;
+GRANT SELECT, INSERT ON shopmilk_admin.ORDER_DETAILS TO BAN_HANG_ROLE;
+GRANT SELECT, INSERT, UPDATE, DELETE ON shopmilk_admin.CART_ITEMS TO BAN_HANG_ROLE;
 
 -- Role Quản lý có toàn quyền trên các bảng dữ liệu:
-GRANT ALL PRIVILEGES ON shopmilk_admin.products TO QUAN_LY_ROLE;
-GRANT ALL PRIVILEGES ON shopmilk_admin.categories TO QUAN_LY_ROLE;
-GRANT ALL PRIVILEGES ON shopmilk_admin.orders TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.PRODUCTS TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.CATEGORIES TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.ORDERS TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.ORDER_DETAILS TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.USERS TO QUAN_LY_ROLE;
+GRANT ALL PRIVILEGES ON shopmilk_admin.CART_ITEMS TO QUAN_LY_ROLE;
 
 -- 3.3 Tạo user nhân viên và gán Role:
 CREATE USER nhanvien01 IDENTIFIED BY Pass@123

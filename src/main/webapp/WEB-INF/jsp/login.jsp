@@ -1,5 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
 pageEncoding="UTF-8"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
 <!DOCTYPE html>
 <html>
   <head>
@@ -34,6 +35,12 @@ pageEncoding="UTF-8"%>
           Đăng nhập để tiếp tục mua sắm cùng ShopMilk
         </p>
       </div>
+
+      <c:if test="${param.password_reset == 'success'}">
+        <div class="mb-5 p-4 rounded-xl bg-green-50 border border-green-100 text-green-700 text-sm" role="status">
+          Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.
+        </div>
+      </c:if>
 
       <form
         method="post"

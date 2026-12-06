@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.shopmilk.entities.User;
@@ -16,18 +16,25 @@ public class UserServiceImpl implements UserService {
 	@Autowired
 	UserRepo userRepo;
 
+	@Autowired
+	PasswordEncoder passwordEncoder;
+
 	@Override
 	public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-		return userRepo.findUserByEmail(email);
+		User user = userRepo.findUserByEmail(email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT));
+		if (user == null) {
+			throw new UsernameNotFoundException("Không tìm thấy tài khoản với email đã nhập");
+		}
+		return user;
 	}
 
 	@Override
 	public boolean addUser(User user) {
+		user.setMail(user.getMail().trim().toLowerCase(java.util.Locale.ROOT));
 		if (userRepo.findUserByEmail(user.getMail()) != null) {
 			return false;
 		}
-		BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(16);
-		user.setPassword(encoder.encode(user.getPassword()));
+		user.setPassword(passwordEncoder.encode(user.getPassword()));
 		user.setRole("user");
 		userRepo.save(user);
 		return true;

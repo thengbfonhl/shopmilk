@@ -22,3 +22,6 @@ nbbuild/
 dist/
 nbdist/
 .nb-gradle/
+
+### Local Guides ###
+HUONG_DAN_CHAY_ORACLE.md

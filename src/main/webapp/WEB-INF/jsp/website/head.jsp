@@ -247,19 +247,128 @@
   isUserAuthenticated = true;
   </sec:authorize>
 
-  // Chặn hành động thêm vào giỏ hàng khi chưa đăng nhập (Sử dụng capture phase)
+  // Đồng bộ giỏ hàng từ DB (CART_ITEM) lên Minicart & Header Badge
+  function syncMinicartWithDbData(data) {
+    try {
+      var badge   = document.getElementById('cartBadge');
+      var totalEl = document.getElementById('cartTotal');
+      var totalQty   = (data && data.totalQty)   ? data.totalQty   : 0;
+      var totalPrice = (data && data.totalPrice) ? data.totalPrice : 0;
+
+      if (totalQty > 0) {
+        if (badge)   { badge.textContent = totalQty > 99 ? '99+' : totalQty; badge.classList.remove('hidden'); }
+        if (totalEl) totalEl.textContent = Number(totalPrice).toLocaleString('vi-VN') + ' \u0111 (' + totalQty + ')';
+      } else {
+        if (badge)   badge.classList.add('hidden');
+        if (totalEl) totalEl.textContent = '0 \u0111 (0)';
+      }
+
+      if (window.paypal && window.paypal.minicart && window.paypal.minicart.cart && data && Array.isArray(data.items)) {
+        // Cập nhật localStorage PPMiniCart theo đúng dữ liệu DB CART_ITEM
+        var mapped = data.items.map(function(it) {
+          return {
+            cmd: '_cart',
+            add: '1',
+            item_name: it.productName,
+            amount: String(it.price),
+            quantity: it.quantity,
+            currency_code: 'VND'
+          };
+        });
+        var payload = { value: mapped, expires: new Date(Date.now() + 7 * 86400000).toGMTString() };
+        try {
+          window.localStorage.setItem('PPMiniCart', encodeURIComponent(JSON.stringify(payload)));
+        } catch(e) {}
+      }
+    } catch(e) { /* silent */ }
+  }
+
+  function loadCartFromDatabase() {
+    if (!isUserAuthenticated) return;
+    fetch('${pageContext.request.contextPath}/api/cart', { credentials: 'same-origin' })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(data) {
+        if (data && data.authenticated) {
+          syncMinicartWithDbData(data);
+        }
+      })
+      .catch(function() {});
+  }
+
+  // Chặn hành động thêm vào giỏ hàng khi chưa đăng nhập; nếu đã đăng nhập thì lưu vào DB CART_ITEM
   document.addEventListener("submit", function (e) {
-    if (!isUserAuthenticated && e.target && e.target.nodeName === 'FORM') {
+    if (e.target && e.target.nodeName === 'FORM') {
       var cmd = e.target.querySelector('input[name="cmd"]');
       // Nếu là form thêm vào giỏ hàng (không phải form bên trong minicart popup)
       if (cmd && cmd.value === '_cart' && !e.target.closest("#PPMiniCart")) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        alert("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng!");
-        window.location.href = "${pageContext.request.contextPath}/login";
+        if (!isUserAuthenticated) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng!");
+          window.location.href = "${pageContext.request.contextPath}/login";
+          return;
+        }
+
+        // Đã đăng nhập -> gọi API lưu vào bảng CART_ITEM trên Oracle
+        var itemNameEl = e.target.querySelector('input[name="item_name"]');
+        var qtyEl      = e.target.querySelector('input[name="quantity"]') || e.target.querySelector('input[name="add"]');
+        var itemName   = itemNameEl ? itemNameEl.value : '';
+        var qty        = qtyEl ? (parseInt(qtyEl.value, 10) || 1) : 1;
+
+        if (itemName) {
+          var formData = new URLSearchParams();
+          formData.append('productName', itemName);
+          formData.append('quantity', String(qty));
+
+          fetch('${pageContext.request.contextPath}/api/cart/add', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: formData.toString()
+          })
+          .then(function(res) {
+            if (!res.ok) {
+              return res.json().then(function(err) { throw new Error(err.message || 'Không thể thêm vào giỏ hàng'); });
+            }
+            return res.json();
+          })
+          .then(function(data) {
+            syncMinicartWithDbData(data);
+          })
+          .catch(function(err) {
+            if (window.toastr) toastr.error(err.message);
+            else alert(err.message);
+            loadCartFromDatabase();
+          });
+        }
       }
     }
   }, true);
+
+  // Đồng bộ khi xóa sản phẩm trong PPMiniCart popup
+  document.addEventListener("click", function (e) {
+    if (isUserAuthenticated && e.target && e.target.classList && e.target.classList.contains("minicart-remove")) {
+      var li = e.target.closest(".minicart-item");
+      var nameLink = li ? li.querySelector(".minicart-name") : null;
+      var productName = nameLink ? nameLink.textContent.trim() : "";
+      if (productName) {
+        var formData = new URLSearchParams();
+        formData.append('productName', productName);
+        fetch('${pageContext.request.contextPath}/api/cart/remove', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: formData.toString()
+        }).then(function(r) { return r.ok ? r.json() : null; })
+          .then(function(data) { if (data) syncMinicartWithDbData(data); })
+          .catch(function() {});
+      }
+    }
+  }, true);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    loadCartFromDatabase();
+  });
 
   // Global interceptor to redirect minicart submit button to the checkout page instead of PayPal
   document.addEventListener("submit", function (e) {
@@ -272,6 +381,10 @@
   // Global cart navbar updater - đọc từ localStorage của PayPal Minicart
   // PayPal Minicart lưu: key='PPMiniCart', value=encodeURIComponent(JSON.stringify({value:[...items], expires:"..."}))
   function updateCartBadge() {
+    if (isUserAuthenticated) {
+      loadCartFromDatabase();
+      return;
+    }
     try {
       var badge   = document.getElementById('cartBadge');
       var totalEl = document.getElementById('cartTotal');
@@ -300,4 +413,5 @@
 
   // Expose global — mỗi trang gọi sau khi minicart.render() xong
   window.updateCartBadge = updateCartBadge;
+  window.loadCartFromDatabase = loadCartFromDatabase;
 </script>

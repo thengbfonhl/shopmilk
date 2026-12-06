@@ -7,6 +7,12 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,16 +24,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.shopmilk.test;
 import com.shopmilk.DTOs.ResponseDTOs;
+import com.shopmilk.entities.CartItem;
 import com.shopmilk.entities.Order;
 import com.shopmilk.entities.OrderDetail;
 import com.shopmilk.entities.OrderDetailId;
 import com.shopmilk.entities.Product;
 import com.shopmilk.entities.User;
+import com.shopmilk.service.CartItemService;
 import com.shopmilk.service.CategoryService;
 import com.shopmilk.service.OrderDetailService;
 import com.shopmilk.service.OrderService;
 import com.shopmilk.service.ProductService;
 import com.shopmilk.service.UserService;
+import com.shopmilk.service.PasswordResetService;
 
 @Controller
 public class mainController {
@@ -46,6 +55,15 @@ public class mainController {
 
 	@Autowired
 	UserService userService;
+
+	@Autowired
+	private AuthenticationManager authenticationManager;
+
+	@Autowired
+	private PasswordResetService passwordResetService;
+
+	@Autowired
+	private CartItemService cartItemService;
 
 	@RequestMapping(value = { "/", "/home" })
 	public String index(ModelMap model) {
@@ -122,7 +140,21 @@ public class mainController {
 
 	@GetMapping("/order")
 	public String testLoad(ModelMap model) {
-		model.addAttribute("orderForm", new Order());
+		Order order = new Order();
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication != null && authentication.isAuthenticated()
+				&& authentication.getPrincipal() instanceof User) {
+			User currentUser = (User) authentication.getPrincipal();
+			String firstName = currentUser.getFirstName() != null ? currentUser.getFirstName().trim() : "";
+			String lastName = currentUser.getLastName() != null ? currentUser.getLastName().trim() : "";
+			String fullName = (firstName + " " + lastName).trim();
+			if (!fullName.isEmpty()) {
+				order.setCustomerName(fullName);
+			}
+			model.addAttribute("loggedInUser", currentUser);
+			model.addAttribute("cartItems", cartItemService.getCartByUserId(currentUser.getId()));
+		}
+		model.addAttribute("orderForm", order);
 		model.addAttribute("orderDetailForm", new OrderDetail());
 		return "checkout";
 	}
@@ -130,41 +162,97 @@ public class mainController {
 	@PostMapping("/order")
 	public org.springframework.http.ResponseEntity<String> addOrder(@ModelAttribute("orderForm") Order order,
 			ModelMap model, HttpServletRequest request) {
-		// Validate cart & stock BEFORE creating the order
-		int noProduct = Integer.parseInt(request.getParameter("noProductInCart"));
-		for (int i = 1; i <= noProduct; i++) {
-			Product product = productService.findByName(request.getParameter("productName" + i));
-			if (product == null) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		User currentUser = (authentication != null && authentication.isAuthenticated()
+				&& authentication.getPrincipal() instanceof User)
+						? (User) authentication.getPrincipal()
+						: null;
+
+		String noProductParam = request.getParameter("noProductInCart");
+		int noProduct = (noProductParam != null && !noProductParam.trim().isEmpty())
+				? Integer.parseInt(noProductParam.trim())
+				: 0;
+
+		if (noProduct > 0) {
+			// Validate cart & stock BEFORE creating the order
+			for (int i = 1; i <= noProduct; i++) {
+				Product product = productService.findByName(request.getParameter("productName" + i));
+				if (product == null) {
+					throw new org.springframework.web.server.ResponseStatusException(
+							org.springframework.http.HttpStatus.BAD_REQUEST,
+							"Sản phẩm không tồn tại");
+				}
+				int noProductInCart = Integer.parseInt(request.getParameter("productQuantity" + i));
+				if (product.getQuantity() < noProductInCart) {
+					throw new org.springframework.web.server.ResponseStatusException(
+							org.springframework.http.HttpStatus.BAD_REQUEST,
+							"Số lượng sản phẩm trong kho không đủ");
+				}
+			}
+
+			order.setDate(new Date());
+			orderService.save(order);
+
+			for (int i = 1; i <= noProduct; i++) {
+				Product product = productService.findByName(request.getParameter("productName" + i));
+				int noProductInCart = Integer.parseInt(request.getParameter("productQuantity" + i));
+
+				product.setQuantity(product.getQuantity() - noProductInCart);
+				productService.update(product);
+
+				long total = product.getPrice() * noProductInCart;
+				OrderDetail orderDetail = new OrderDetail();
+				orderDetail.setId(new OrderDetailId(order.getId(), product.getId()));
+				orderDetail.setOrder(order);
+				orderDetail.setProduct(product);
+				orderDetail.setQuantity(noProductInCart);
+				orderDetail.setAmount(total);
+				detailService.save(orderDetail);
+			}
+		} else if (currentUser != null) {
+			java.util.List<CartItem> dbCart = cartItemService.getCartByUserId(currentUser.getId());
+			if (dbCart.isEmpty()) {
 				throw new org.springframework.web.server.ResponseStatusException(
 						org.springframework.http.HttpStatus.BAD_REQUEST,
-						"Sản phẩm không tồn tại");
+						"Giỏ hàng đang trống");
 			}
-			int noProductInCart = Integer.parseInt(request.getParameter("productQuantity" + i));
-			if (product.getQuantity() < noProductInCart) {
-				throw new org.springframework.web.server.ResponseStatusException(
-						org.springframework.http.HttpStatus.BAD_REQUEST,
-						"Số lượng sản phẩm trong kho không đủ");
+			long calculatedTotal = 0L;
+			for (CartItem ci : dbCart) {
+				Product product = ci.getProduct();
+				if (product.getQuantity() < ci.getQuantity()) {
+					throw new org.springframework.web.server.ResponseStatusException(
+							org.springframework.http.HttpStatus.BAD_REQUEST,
+							"Số lượng sản phẩm " + product.getName() + " trong kho không đủ");
+				}
+				calculatedTotal += product.getPrice() * ci.getQuantity();
 			}
+			order.setTotal(calculatedTotal);
+			order.setDate(new Date());
+			orderService.save(order);
+
+			for (CartItem ci : dbCart) {
+				Product product = ci.getProduct();
+				int qty = ci.getQuantity();
+				product.setQuantity(product.getQuantity() - qty);
+				productService.update(product);
+
+				OrderDetail orderDetail = new OrderDetail();
+				orderDetail.setId(new OrderDetailId(order.getId(), product.getId()));
+				orderDetail.setOrder(order);
+				orderDetail.setProduct(product);
+				orderDetail.setQuantity(qty);
+				orderDetail.setAmount(product.getPrice() * qty);
+				detailService.save(orderDetail);
+			}
+		} else {
+			throw new org.springframework.web.server.ResponseStatusException(
+					org.springframework.http.HttpStatus.BAD_REQUEST,
+					"Giỏ hàng đang trống");
 		}
 
-		order.setDate(new Date());
-		orderService.save(order);
-
-		for (int i = 1; i <= noProduct; i++) {
-			Product product = productService.findByName(request.getParameter("productName" + i));
-			int noProductInCart = Integer.parseInt(request.getParameter("productQuantity" + i));
-
-			product.setQuantity(product.getQuantity() - noProductInCart);
-			productService.update(product);
-
-			long total = product.getPrice() * noProductInCart;
-			OrderDetail orderDetail = new OrderDetail();
-			orderDetail.setId(new OrderDetailId(order.getId(), product.getId()));
-			orderDetail.setOrder(order);
-			orderDetail.setProduct(product);
-			orderDetail.setQuantity(noProductInCart);
-			orderDetail.setAmount(total);
-			detailService.save(orderDetail);
+		// Xóa giỏ hàng trong DB (CART_ITEM) của user sau khi đặt hàng thành công
+		if (currentUser != null) {
+			cartItemService.clearCart(currentUser.getId());
 		}
 
 		return org.springframework.http.ResponseEntity.ok("OK");
@@ -211,22 +299,66 @@ public class mainController {
 	@RequestMapping(value = { "/save-ac" }, method = RequestMethod.POST)
 	public String saveAc(@ModelAttribute("ac") User ac, final ModelMap model, final HttpServletRequest request,
 			final HttpServletResponse response) throws IOException {
-		// test xem lấy đc dữ liệu
-		// System.out.println(ac.getFirstName());
-		// System.out.println(userService.addUser(ac));
+		String rawPassword = ac.getPassword();
 		if (!userService.addUser(ac)) {
-
 			ResponseDTOs res = new ResponseDTOs("301", "Email đã tồn tại");
 			User userEntity = new User();
 			model.addAttribute("ac", userEntity);
 			model.addAttribute("res", res);
+			model.addAttribute("message", "Email đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.");
 
 			return "register";
-		} else {
-
-			return "login";
 		}
 
+		Authentication authentication = authenticationManager.authenticate(
+				new UsernamePasswordAuthenticationToken(ac.getMail(), rawPassword));
+		SecurityContext context = SecurityContextHolder.createEmptyContext();
+		context.setAuthentication(authentication);
+		SecurityContextHolder.setContext(context);
+		request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+		return "redirect:/home";
+
+	}
+
+	@GetMapping("/password")
+	public String passwordRecovery() {
+		return "password";
+	}
+
+	@PostMapping("/password")
+	public String requestPasswordReset(@RequestParam("email") String email, ModelMap model) {
+		passwordResetService.sendResetLink(email);
+		model.addAttribute("message", "Nếu email đã được đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.");
+		return "password";
+	}
+
+	@GetMapping("/password/reset")
+	public String resetPasswordPage(@RequestParam("token") String token, ModelMap model) {
+		model.addAttribute("token", token);
+		model.addAttribute("validToken", passwordResetService.isValidToken(token));
+		return "password";
+	}
+
+	@PostMapping("/password/reset")
+	public String resetPassword(@RequestParam("token") String token,
+			@RequestParam("newPassword") String newPassword,
+			@RequestParam("confirmPassword") String confirmPassword, ModelMap model) {
+		model.addAttribute("token", token);
+		if (!newPassword.equals(confirmPassword)) {
+			model.addAttribute("validToken", passwordResetService.isValidToken(token));
+			model.addAttribute("error", "Mật khẩu xác nhận không khớp.");
+			return "password";
+		}
+		if (newPassword.length() < 8) {
+			model.addAttribute("validToken", passwordResetService.isValidToken(token));
+			model.addAttribute("error", "Mật khẩu cần có ít nhất 8 ký tự.");
+			return "password";
+		}
+		if (!passwordResetService.resetPassword(token, newPassword)) {
+			model.addAttribute("error", "Liên kết không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.");
+			return "password";
+		}
+		return "redirect:/login?password_reset=success";
 	}
 
 }
