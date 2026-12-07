@@ -418,7 +418,7 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
             if (typeof updateCartBadge === "function") updateCartBadge();
           } catch (e) {}
           setTimeout(function () {
-            window.location.href = "/home";
+            window.location.href = "${pageContext.request.contextPath}/my-orders";
           }, 900);
         },
         error: function (xhr) {

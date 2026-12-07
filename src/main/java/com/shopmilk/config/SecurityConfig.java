@@ -40,13 +40,20 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
             .antMatchers("/login", "/register", "/save-ac", "/password", "/password/**").permitAll()
 
+			.antMatchers("/my-orders").authenticated()
+
             // Chỉ tài khoản có role ADMIN mới được vào bất kỳ trang quản trị nào.
             .antMatchers("/admin", "/admin/**").hasRole("ADMIN")
 
             .and()
             .exceptionHandling()
-            .authenticationEntryPoint((request, response, exception) ->
-                    response.sendRedirect(request.getContextPath() + "/"))
+            .authenticationEntryPoint((request, response, exception) -> {
+				if (request.getRequestURI().equals(request.getContextPath() + "/my-orders")) {
+					response.sendRedirect(request.getContextPath() + "/login");
+				} else {
+					response.sendRedirect(request.getContextPath() + "/");
+				}
+			})
             .accessDeniedHandler((request, response, exception) ->
                     response.sendRedirect(request.getContextPath() + "/"))
 

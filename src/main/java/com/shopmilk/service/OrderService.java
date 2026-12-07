@@ -11,6 +11,8 @@ public interface OrderService {
 	// Lấy đơn hàng theo trạng thái: 0=Chờ xác nhận, 1=Đang giao, 2=Hoàn thành, 3=Hủy
 	List<Order> getByStatus(int status);
 
+	List<Order> getOrdersForUser(Integer userId);
+
 	// Giữ tương thích cũ
 	List<Order> getNewOrder();
 	List<Order> getCheckedOrder();

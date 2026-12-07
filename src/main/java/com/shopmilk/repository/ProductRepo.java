@@ -38,6 +38,21 @@ public interface ProductRepo extends JpaRepository<Product, Integer> {
         "FETCH FIRST ?1 ROWS ONLY")
     List<Object> getTopBestSellers(int limit);
 
+    // Sản phẩm bán nhiều nhất theo số lượng trong các đơn đã hoàn thành.
+    @Query(nativeQuery = true, value =
+        "SELECT p.* " +
+        "FROM PRODUCTS p " +
+        "JOIN ( " +
+        "  SELECT od.PRODUCT_ID, SUM(od.QUANTITY) AS TOTAL_SOLD " +
+        "  FROM ORDER_DETAILS od " +
+        "  JOIN ORDERS o ON o.ID = od.ORDER_ID " +
+        "  WHERE o.STATUS = 2 " +
+        "  GROUP BY od.PRODUCT_ID " +
+        ") sold ON sold.PRODUCT_ID = p.ID " +
+        "ORDER BY sold.TOTAL_SOLD DESC, p.ID ASC " +
+        "FETCH FIRST ?1 ROWS ONLY")
+    List<Product> findTopSellingProducts(int limit);
+
     // Tổng số lượng đã bán theo từng sản phẩm (cho thống kê)
     @Query(nativeQuery = true, value =
         "SELECT p.ID, p.NAME, p.QUANTITY as stock, COALESCE(SUM(od.QUANTITY), 0) as sold " +

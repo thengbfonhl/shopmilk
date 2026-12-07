@@ -21,6 +21,8 @@ public interface ProductService {
 	Product findByName(String name);
 	
 	List<Object> getByBestSeller(int topNumber);
+
+	List<Product> getTopSellingProducts(int topNumber);
 	
 	List<Product> getByMostViews(int topNumber);
 

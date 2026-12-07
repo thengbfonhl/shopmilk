@@ -68,7 +68,7 @@ public class mainController {
 	@RequestMapping(value = { "/", "/home" })
 	public String index(ModelMap model) {
 		model.addAttribute("categories", categoryService.findAll());
-		// model.addAttribute("bestSeller", productService.getByBestSeller(4));
+		model.addAttribute("bestSeller", productService.getTopSellingProducts(4));
 		model.addAttribute("mostViews", productService.getByMostViews(8));
 		return "index";
 	}
@@ -159,6 +159,19 @@ public class mainController {
 		return "checkout";
 	}
 
+	@GetMapping("/my-orders")
+	public String myOrders(ModelMap model) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof User)) {
+			return "redirect:/login";
+		}
+
+		User currentUser = (User) authentication.getPrincipal();
+		model.addAttribute("orders", orderService.getOrdersForUser(currentUser.getId()));
+		return "myOrders";
+	}
+
 	@PostMapping("/order")
 	public org.springframework.http.ResponseEntity<String> addOrder(@ModelAttribute("orderForm") Order order,
 			ModelMap model, HttpServletRequest request) {
@@ -191,6 +204,7 @@ public class mainController {
 			}
 
 			order.setDate(new Date());
+			order.setUserId(currentUser != null ? currentUser.getId() : null);
 			orderService.save(order);
 
 			for (int i = 1; i <= noProduct; i++) {
@@ -228,6 +242,7 @@ public class mainController {
 			}
 			order.setTotal(calculatedTotal);
 			order.setDate(new Date());
+			order.setUserId(currentUser.getId());
 			orderService.save(order);
 
 			for (CartItem ci : dbCart) {

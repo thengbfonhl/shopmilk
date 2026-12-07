@@ -34,6 +34,7 @@ public class Order implements java.io.Serializable {
 	private Date date;
 	// 0=Chờ xác nhận, 1=Đang giao, 2=Hoàn thành, 3=Hủy
 	private int status;
+	private Integer userId;
 	private Set<OrderDetail> orderDetails = new HashSet<OrderDetail>(0);
 	private Set<OrderDetail> orderDetails_1 = new HashSet<OrderDetail>(0);
 
@@ -126,6 +127,15 @@ public class Order implements java.io.Serializable {
 
 	public void setStatus(int status) {
 		this.status = status;
+	}
+
+	@Column(name = "USER_ID")
+	public Integer getUserId() {
+		return userId;
+	}
+
+	public void setUserId(Integer userId) {
+		this.userId = userId;
 	}
 
 	// Helper method: lấy nhãn hiển thị trạng thái - @Transient để Hibernate bỏ qua

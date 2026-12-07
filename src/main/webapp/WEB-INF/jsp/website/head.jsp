@@ -301,8 +301,8 @@
       var cmd = e.target.querySelector('input[name="cmd"]');
       // Nếu là form thêm vào giỏ hàng (không phải form bên trong minicart popup)
       if (cmd && cmd.value === '_cart' && !e.target.closest("#PPMiniCart")) {
+        e.preventDefault();
         if (!isUserAuthenticated) {
-          e.preventDefault();
           e.stopImmediatePropagation();
           alert("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng!");
           window.location.href = "${pageContext.request.contextPath}/login";
@@ -311,13 +311,16 @@
 
         // Đã đăng nhập -> gọi API lưu vào bảng CART_ITEM trên Oracle
         var itemNameEl = e.target.querySelector('input[name="item_name"]');
+        var itemIdEl   = e.target.querySelector('input[name="productId"]');
         var qtyEl      = e.target.querySelector('input[name="quantity"]') || e.target.querySelector('input[name="add"]');
         var itemName   = itemNameEl ? itemNameEl.value : '';
+        var itemId     = itemIdEl ? itemIdEl.value : '';
         var qty        = qtyEl ? (parseInt(qtyEl.value, 10) || 1) : 1;
 
-        if (itemName) {
+        if (itemId || itemName) {
           var formData = new URLSearchParams();
-          formData.append('productName', itemName);
+          if (itemId) formData.append('productId', itemId);
+          else formData.append('productName', itemName);
           formData.append('quantity', String(qty));
 
           fetch('${pageContext.request.contextPath}/api/cart/add', {

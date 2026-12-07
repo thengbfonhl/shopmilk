@@ -55,6 +55,11 @@ public class OrderServiceImpl implements OrderService {
 	}
 
 	@Override
+	public List<Order> getOrdersForUser(Integer userId) {
+		return orderRepo.findCustomerOrdersWithDetails(userId);
+	}
+
+	@Override
 	public List<Object[]> getMonthlyRevenue() {
 		return orderRepo.getMonthlyRevenue();
 	}

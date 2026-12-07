@@ -80,6 +80,11 @@ public class ProductServiceImpl implements ProductService {
 		return productRepo.getTopBestSellers(topNumber);
 	}
 
+	@Override
+	public List<Product> getTopSellingProducts(int topNumber) {
+		return productRepo.findTopSellingProducts(topNumber);
+	}
+
 	public long countProducts() {
 		return productRepo.count();
 	}
