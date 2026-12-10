@@ -124,6 +124,9 @@
                                     </a>
                                     <div class="h-px bg-gray-100 my-1 mx-2"></div>
                                     <% } %>
+                                    <a href="${pageContext.request.contextPath}/profile" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-DEFAULT rounded-xl transition-colors">
+                                        <i class="ph ph-user-circle text-lg"></i> Hồ sơ của tôi
+                                    </a>
                                     <a href="${pageContext.request.contextPath}/my-orders" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-DEFAULT rounded-xl transition-colors">
                                         <i class="ph ph-package text-lg"></i> Đơn hàng của tôi
                                     </a>

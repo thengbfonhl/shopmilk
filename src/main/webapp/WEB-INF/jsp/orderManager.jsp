@@ -253,6 +253,7 @@
                   </div>
                   
                   <!-- Form đổi trạng thái dạng nút -->
+                  <c:if test="${selectedOrder.status != 2 and selectedOrder.status != 3}">
                   <div style="margin-bottom:20px; padding: 15px 20px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; display: flex; align-items: center;">
                     <strong style="margin-right:20px; color:#444;">Thao tác nhanh:</strong>
                     <form action="/admin/updateOrderStatus" method="post" style="margin: 0; display: inline-block;">
@@ -270,11 +271,14 @@
                         <i class="fa fa-check"></i> Hoàn Thành
                       </button>
                       
+                      <c:if test="${selectedOrder.status != 1}">
                       <button type="submit" name="orderStatus" value="3" class="btn btn-sm ${selectedOrder.status == 3 ? 'btn-danger active' : 'btn-default'}" style="border-radius:20px; padding: 6px 16px; font-weight:600; box-shadow:none;" onclick="return confirm('Bạn có chắc chắn muốn Hủy đơn hàng này?');">
                         <i class="fa fa-times"></i> Hủy Đơn
                       </button>
+                      </c:if>
                     </form>
                   </div>
+                  </c:if>
                 </c:if>
 
                 <table class="table table-bordered table-striped table-hover" style="margin-bottom:0;">

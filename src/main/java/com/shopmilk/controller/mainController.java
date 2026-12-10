@@ -141,10 +141,12 @@ public class mainController {
 	@GetMapping("/order")
 	public String testLoad(ModelMap model) {
 		Order order = new Order();
+		model.addAttribute("isLoggedInUser", false);
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null && authentication.isAuthenticated()
 				&& authentication.getPrincipal() instanceof User) {
 			User currentUser = (User) authentication.getPrincipal();
+			model.addAttribute("isLoggedInUser", true);
 			String firstName = currentUser.getFirstName() != null ? currentUser.getFirstName().trim() : "";
 			String lastName = currentUser.getLastName() != null ? currentUser.getLastName().trim() : "";
 			String fullName = (firstName + " " + lastName).trim();
@@ -172,6 +174,55 @@ public class mainController {
 		return "myOrders";
 	}
 
+	@GetMapping("/profile")
+	public String profile(ModelMap model) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof User)) {
+			return "redirect:/login";
+		}
+		User principal = (User) authentication.getPrincipal();
+		model.addAttribute("profile", userService.findById(principal.getId()));
+		return "profile";
+	}
+
+	@PostMapping("/profile")
+	public String updateProfile(@RequestParam("firstName") String firstName,
+			@RequestParam("lastName") String lastName, @RequestParam("mail") String mail, ModelMap model) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof User)) {
+			return "redirect:/login";
+		}
+		User principal = (User) authentication.getPrincipal();
+		String cleanFirstName = firstName == null ? "" : firstName.trim();
+		String cleanLastName = lastName == null ? "" : lastName.trim();
+		String cleanMail = mail == null ? "" : mail.trim();
+		String error = null;
+		if (cleanFirstName.isEmpty() || cleanLastName.isEmpty()) {
+			error = "Vui lòng nhập đầy đủ họ và tên.";
+		} else if (cleanFirstName.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255
+				|| cleanLastName.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+			error = "Họ và tên vượt quá giới hạn lưu trữ 255 byte.";
+		} else if (!cleanMail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+			error = "Vui lòng nhập email hợp lệ.";
+		} else if (cleanMail.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+			error = "Email vượt quá giới hạn lưu trữ 255 byte.";
+		}
+		if (error == null && userService.updateProfile(principal.getId(), cleanFirstName, cleanLastName, cleanMail)) {
+			User updated = userService.findById(principal.getId());
+			SecurityContext context = SecurityContextHolder.getContext();
+			context.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+					updated, authentication.getCredentials(), updated.getAuthorities()));
+			model.addAttribute("profile", updated);
+			model.addAttribute("message", "Hồ sơ đã được cập nhật.");
+		} else {
+			model.addAttribute("profile", userService.findById(principal.getId()));
+			model.addAttribute("error", error != null ? error : "Email này đã được một tài khoản khác sử dụng.");
+		}
+		return "profile";
+	}
+
 	@PostMapping("/order")
 	public org.springframework.http.ResponseEntity<String> addOrder(@ModelAttribute("orderForm") Order order,
 			ModelMap model, HttpServletRequest request) {
@@ -185,6 +236,11 @@ public class mainController {
 		int noProduct = (noProductParam != null && !noProductParam.trim().isEmpty())
 				? Integer.parseInt(noProductParam.trim())
 				: 0;
+		if (currentUser != null && cartItemService.getCartByUserId(currentUser.getId()).isEmpty()) {
+			throw new org.springframework.web.server.ResponseStatusException(
+					org.springframework.http.HttpStatus.BAD_REQUEST,
+					"Giỏ hàng của bạn đang trống. Hãy chọn sản phẩm trước khi đặt hàng.");
+		}
 
 		if (noProduct > 0) {
 			// Validate cart & stock BEFORE creating the order

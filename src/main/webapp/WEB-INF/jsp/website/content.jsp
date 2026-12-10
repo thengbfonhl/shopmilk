@@ -1,6 +1,7 @@
 <%@ page pageEncoding="utf-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
 
 <section class="py-16 lg:py-24 relative bg-milk">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -22,7 +23,7 @@
                                     <a href="${pageContext.request.contextPath}/productDetail?cateID=${product.category.id}&amp;productID=${product.id}" class="block w-full h-full">
                                         <c:choose>
                                             <c:when test="${not empty product.image}">
-                                                <img src="<c:out value='${product.image}'/>" onerror="this.onerror=null;this.src='${pageContext.request.contextPath}/static/images/phone/1.jpg';" class="object-cover w-full h-full mix-blend-multiply group-hover:scale-110 transition-transform duration-500" alt="<c:out value='${product.name}'/>" />
+                                                <img src="${fn:startsWith(product.image, 'http') or fn:startsWith(product.image, '//') ? product.image : (fn:startsWith(product.image, '/') ? pageContext.request.contextPath.concat(product.image) : pageContext.request.contextPath.concat('/').concat(product.image))}" onerror="this.onerror=null;this.src='${pageContext.request.contextPath}/static/images/phone/1.jpg';" class="object-cover w-full h-full mix-blend-multiply group-hover:scale-110 transition-transform duration-500" alt="<c:out value='${product.name}'/>" />
                                             </c:when>
                                             <c:otherwise>
                                                 <img src="${pageContext.request.contextPath}/static/images/phone/1.jpg" class="object-cover w-full h-full" alt="" />
@@ -83,10 +84,10 @@
                             <a href="productDetail?cateID=${product.category.id}&productID=${product.id}">
                                 <c:choose>
                                     <c:when test="${not empty product.image}">
-                                        <img src="${product.image}" onerror="this.onerror=null; this.src='https://cdn-files.hacom.vn/hacom/cdn/web/16042026/sua-bot-ensure-gold-vani-lon-400g-202104230836132948.jpg'" class="object-contain max-h-full max-w-full drop-shadow-sm group-hover:scale-110 transition-transform duration-500 ease-out" alt="${product.name}" />
+                                        <img src="${fn:startsWith(product.image, 'http') or fn:startsWith(product.image, '//') ? product.image : (fn:startsWith(product.image, '/') ? pageContext.request.contextPath.concat(product.image) : pageContext.request.contextPath.concat('/').concat(product.image))}" onerror="this.onerror=null; this.src='${pageContext.request.contextPath}/static/images/phone/1.jpg'" class="object-contain max-h-full max-w-full drop-shadow-sm group-hover:scale-110 transition-transform duration-500 ease-out" alt="${product.name}" />
                                     </c:when>
                                     <c:otherwise>
-                                        <img src="https://cdn-files.hacom.vn/hacom/cdn/web/16042026/sua-bot-ensure-gold-vani-lon-400g-202104230836132948.jpg" class="object-contain max-h-full max-w-full drop-shadow-sm group-hover:scale-110 transition-transform duration-500 ease-out" alt="${product.name}" />
+                                        <img src="${pageContext.request.contextPath}/static/images/phone/1.jpg" class="object-contain max-h-full max-w-full drop-shadow-sm group-hover:scale-110 transition-transform duration-500 ease-out" alt="${product.name}" />
                                     </c:otherwise>
                                 </c:choose>
                             </a>
@@ -138,3 +139,5 @@
 
     </div>
 </section>
+
+\r\n

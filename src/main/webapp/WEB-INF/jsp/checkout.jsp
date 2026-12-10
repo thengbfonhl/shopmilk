@@ -74,7 +74,17 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
 
     <!-- Checkout Section -->
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-      <div class="flex flex-col lg:flex-row gap-8">
+      <div id="emptyCartState" class="${isLoggedInUser and empty cartItems ? '' : 'hidden'} rounded-[2rem] border border-gray-100 bg-white px-6 py-16 text-center shadow-sm">
+        <div class="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-blue-50 text-brand-DEFAULT">
+          <i class="ph ph-shopping-cart-simple text-4xl"></i>
+        </div>
+        <h2 class="text-2xl font-extrabold text-gray-900">Giỏ hàng của bạn đang trống</h2>
+        <p class="mx-auto mt-3 max-w-lg text-gray-500">Hãy chọn sản phẩm yêu thích rồi quay lại đây để đặt hàng nhé.</p>
+        <a href="${pageContext.request.contextPath}/allProduct" class="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand-DEFAULT px-6 py-3 font-bold text-white shadow-sm transition hover:bg-brand-dark">
+          <i class="ph ph-arrow-left"></i> Về danh sách sản phẩm
+        </a>
+      </div>
+      <div id="checkoutContent" class="${isLoggedInUser and empty cartItems ? 'hidden' : ''} flex flex-col lg:flex-row gap-8">
         <!-- Left Column: Customer Information -->
         <div class="w-full lg:w-3/5">
           <div
@@ -274,6 +284,9 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
         function renderCheckoutItems(list, totalAmount) {
           var cartDetailEl = document.getElementById("cartDetail");
           var orderFormEl = document.getElementById("orderForm");
+          var hasItems = Array.isArray(list) && list.length > 0;
+          document.getElementById("emptyCartState").classList.toggle("hidden", hasItems);
+          document.getElementById("checkoutContent").classList.toggle("hidden", !hasItems);
           // Xóa các dòng item cũ (giữ lại dòng header đầu tiên)
           while (cartDetailEl.rows.length > 1) {
             cartDetailEl.deleteRow(1);
@@ -348,17 +361,17 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
           fetch("${pageContext.request.contextPath}/api/cart", { credentials: "same-origin" })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
-              if (data && data.authenticated && Array.isArray(data.items) && data.items.length > 0) {
+              if (data && data.authenticated && Array.isArray(data.items)) {
                 var mapped = data.items.map(function (it) {
                   return { name: it.productName, price: it.price, quantity: it.quantity };
                 });
                 renderCheckoutItems(mapped, data.totalPrice);
               } else {
-                renderFromMinicart();
+                renderCheckoutItems([], 0);
               }
             })
             .catch(function () {
-              renderFromMinicart();
+              renderCheckoutItems([], 0);
             });
         } else {
           renderFromMinicart();
@@ -390,9 +403,15 @@ uri="http://www.springframework.org/tags/form" prefix="form"%>
       var customerName = document.getElementById("customerName").value;
       var phoneNumber = document.getElementById("phoneNumber").value;
       var address = document.getElementById("address").value;
+      var itemCount = Number.parseInt(document.getElementById("noProductInCart").value, 10) || 0;
       var orderTotal = Number.parseInt(
         document.getElementById("orderTotal").value,
       );
+
+      if (itemCount <= 0) {
+        toastr.error("Giỏ hàng của bạn đang trống. Hãy chọn sản phẩm trước khi đặt hàng.");
+        return false;
+      }
 
       if (customerName == "") {
         toastr.error("Họ Tên không được để trống");

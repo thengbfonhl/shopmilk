@@ -9,6 +9,10 @@ import com.shopmilk.entities.User;
 public interface UserService extends UserDetailsService {
 	public boolean addUser(User user);
 
+	public boolean createUser(User user, String role);
+
+	public boolean updateProfile(int id, String firstName, String lastName, String mail);
+
 	public List<User> findAll();
 
 	public User findById(int id);

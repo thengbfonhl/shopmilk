@@ -1,6 +1,7 @@
 <%@ page pageEncoding="utf-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
 
 <!-- Breadcrumbs -->
 <div class="bg-white border-b border-gray-100">
@@ -39,10 +40,10 @@
                     <div class="relative w-full max-w-md aspect-square rounded-2xl overflow-hidden hover:scale-105 transition-transform duration-700 ease-in-out mix-blend-multiply">
                         <c:choose>
                             <c:when test="${not empty product.image}">
-                                <img src="${product.image}" onerror="this.onerror=null; this.src='https://cdn-files.hacom.vn/hacom/cdn/web/16042026/sua-bot-ensure-gold-vani-lon-400g-202104230836132948.jpg'" class="object-contain w-full h-full" alt="${product.name}">
+                                <img src="${fn:startsWith(product.image, 'http') or fn:startsWith(product.image, '//') ? product.image : (fn:startsWith(product.image, '/') ? pageContext.request.contextPath.concat(product.image) : pageContext.request.contextPath.concat('/').concat(product.image))}" onerror="this.onerror=null; this.src='${pageContext.request.contextPath}/static/images/phone/1.jpg'" class="object-contain w-full h-full" alt="${product.name}">
                             </c:when>
                             <c:otherwise>
-                                <img src="https://cdn-files.hacom.vn/hacom/cdn/web/16042026/sua-bot-ensure-gold-vani-lon-400g-202104230836132948.jpg" class="object-contain w-full h-full" alt="${product.name}">
+                                <img src="${pageContext.request.contextPath}/static/images/phone/1.jpg" class="object-contain w-full h-full" alt="${product.name}">
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -148,3 +149,5 @@
         }
     }
 </script>
+
+\r\n

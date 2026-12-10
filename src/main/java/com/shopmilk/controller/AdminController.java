@@ -1,5 +1,7 @@
 package com.shopmilk.controller;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.shopmilk.entities.Category;
@@ -29,6 +32,7 @@ import com.shopmilk.service.CategoryService;
 import com.shopmilk.service.OrderDetailService;
 import com.shopmilk.service.OrderService;
 import com.shopmilk.service.ProductService;
+import com.shopmilk.service.ProductImageStorageService;
 import com.shopmilk.service.UserService;
 
 @Controller
@@ -37,6 +41,9 @@ public class AdminController {
 
 	@Autowired
 	private ProductService productService;
+
+	@Autowired
+	private ProductImageStorageService productImageStorageService;
 
 	@Autowired
 	private CategoryService categoryService;
@@ -177,19 +184,9 @@ public class AdminController {
 	@RequestMapping(value = "/productManager/save", method = RequestMethod.POST)
 	public String saveProduct(ModelMap model, @ModelAttribute("productForm") Product product,
 			BindingResult validateForm, HttpServletRequest request,
-			@RequestParam(value = "category.id", required = false) Integer categoryId) {
-		if (product.getName() == null || product.getName().trim().length() == 0) {
-			validateForm.rejectValue("name", "product", "Vui lòng nhập tên!");
-		}
-		if (product.getPrice() < 0) {
-			validateForm.rejectValue("price", "product", "Giá không nhỏ hơn 0!");
-		}
-		if (product.getQuantity() < 0) {
-			validateForm.rejectValue("quantity", "product", "Số lượng không nhỏ hơn 0!");
-		}
-		if (product.getCategory() == null && categoryId == null) {
-			validateForm.rejectValue("category", "product", "Vui lòng chọn danh mục!");
-		}
+			@RequestParam(value = "category.id", required = false) Integer categoryId,
+			@RequestParam(value = "imageFile", required = false) MultipartFile imageFile) {
+		validateProductForm(product, validateForm, categoryId);
 		if (validateForm.hasErrors()) {
 			model.addAttribute("message", "Vui lòng sửa lỗi!");
 			model.addAttribute("Categories", categoryService.findAll());
@@ -201,19 +198,25 @@ public class AdminController {
 			} else if (product.getCategory() != null && product.getCategory().getId() != null) {
 				product.setCategory(categoryService.findById(product.getCategory().getId()));
 			}
-			String submittedImage = product.getImage();
-			if (submittedImage != null && !submittedImage.trim().isEmpty()) {
-				if (submittedImage.contains("fakepath")) {
-					String fileName = submittedImage.substring(submittedImage.lastIndexOf("\\") + 1);
-					product.setImage("static/images/phone/" + fileName);
-				} else if (!submittedImage.startsWith("static/")) {
-					product.setImage("static/images/phone/" + submittedImage);
-				}
-			} else {
-				product.setImage("static/images/phone/default.jpg");
+			try {
+				String storedImage = productImageStorageService.store(imageFile);
+				product.setImage(storedImage != null ? storedImage : "static/images/phone/1.jpg");
+			} catch (IOException | IllegalArgumentException e) {
+				model.addAttribute("message", e.getMessage());
+				model.addAttribute("Categories", categoryService.findAll());
+				return "formProduct";
 			}
 			product.setViews(0); // initialize views
-			productService.save(product);
+			try {
+				productService.save(product);
+			} catch (Exception e) {
+				addDatabaseTextLengthErrors(product, validateForm);
+				model.addAttribute("message", validateForm.hasErrors()
+						? "Dữ liệu vượt giới hạn cột hiện tại. Hãy kiểm tra dòng báo lỗi bên dưới."
+						: "Không thể lưu sản phẩm. Vui lòng kiểm tra dữ liệu và cấu hình database.");
+				model.addAttribute("Categories", categoryService.findAll());
+				return "formProduct";
+			}
 		}
 		return "redirect:/admin/productManager";
 	}
@@ -228,17 +231,64 @@ public class AdminController {
 	@PostMapping("/saveChangeProduct")
 	public String saveChangeProduct(ModelMap model, @ModelAttribute("productForm") Product product,
 			BindingResult validateForm, HttpServletRequest request,
-			@RequestParam(value = "category.id", required = false) Integer categoryId) {
+			@RequestParam(value = "category.id", required = false) Integer categoryId,
+			@RequestParam(value = "imageFile", required = false) MultipartFile imageFile) {
 
 		Product existing = productService.findById(product.getId());
 		if (existing == null) {
 			return "redirect:/admin/productManager";
 		}
+		// Keep the current image available when the form is returned with validation errors.
+		product.setImage(existing.getImage());
 
-		if (product.getName() == null || product.getName().trim().length() == 0) {
+		validateProductForm(product, validateForm, categoryId);
+
+		if (validateForm.hasErrors()) {
+			model.addAttribute("message", "Vui lòng sửa lỗi!");
+			model.addAttribute("Categories", categoryService.findAll());
+			return "formUpdateProduct";
+		} else {
+			existing.setName(product.getName());
+			existing.setPrice(product.getPrice());
+			existing.setQuantity(product.getQuantity());
+			existing.setDescription(product.getDescription());
+
+			if (categoryId != null) {
+				existing.setCategory(categoryService.findById(categoryId));
+			} else if (product.getCategory() != null && product.getCategory().getId() != null) {
+				existing.setCategory(categoryService.findById(product.getCategory().getId()));
+			}
+
+			try {
+				String storedImage = productImageStorageService.store(imageFile);
+				if (storedImage != null) {
+					existing.setImage(storedImage);
+				}
+			} catch (IOException | IllegalArgumentException e) {
+				model.addAttribute("message", e.getMessage());
+				model.addAttribute("Categories", categoryService.findAll());
+				return "formUpdateProduct";
+			}
+
+			try {
+				productService.save(existing);
+			} catch (Exception e) {
+				addDatabaseTextLengthErrors(product, validateForm);
+				model.addAttribute("message", validateForm.hasErrors()
+						? "Dữ liệu vượt giới hạn cột hiện tại. Hãy kiểm tra dòng báo lỗi bên dưới."
+						: "Không thể lưu sản phẩm. Vui lòng kiểm tra dữ liệu và cấu hình database.");
+				model.addAttribute("Categories", categoryService.findAll());
+				return "formUpdateProduct";
+			}
+		}
+		return "redirect:/admin/productManager";
+	}
+
+	private void validateProductForm(Product product, BindingResult validateForm, Integer categoryId) {
+		if (product.getName() == null || product.getName().trim().isEmpty()) {
 			validateForm.rejectValue("name", "product", "Vui lòng nhập tên!");
-		} else if (product.getName().length() > 50) {
-			validateForm.rejectValue("name", "product", "Tên sản phẩm không được vượt quá 50 ký tự!");
+		} else if (product.getName().length() > 100) {
+			validateForm.rejectValue("name", "product", "Tên sản phẩm không được vượt quá 100 ký tự!");
 		}
 		if (product.getPrice() < 0) {
 			validateForm.rejectValue("price", "product", "Giá không nhỏ hơn 0!");
@@ -249,42 +299,21 @@ public class AdminController {
 		if (product.getCategory() == null && categoryId == null) {
 			validateForm.rejectValue("category", "product", "Vui lòng chọn danh mục!");
 		}
-
-		if (validateForm.hasErrors()) {
-			model.addAttribute("message", "Vui lòng sửa lỗi!");
-			model.addAttribute("Categories", categoryService.findAll());
-			return "formUpdateProduct";
-		} else {
-			existing.setName(product.getName());
-			existing.setPrice(product.getPrice());
-			existing.setQuantity(product.getQuantity());
-
-			if (categoryId != null) {
-				existing.setCategory(categoryService.findById(categoryId));
-			} else if (product.getCategory() != null && product.getCategory().getId() != null) {
-				existing.setCategory(categoryService.findById(product.getCategory().getId()));
-			}
-
-			// Handle image string correctly (browser sends fakepath if not multipart)
-			String submittedImage = product.getImage();
-			if (submittedImage != null && !submittedImage.trim().isEmpty()) {
-				if (submittedImage.contains("fakepath")) {
-					String fileName = submittedImage.substring(submittedImage.lastIndexOf("\\") + 1);
-					existing.setImage("static/images/phone/" + fileName);
-				} else if (!submittedImage.startsWith("static/")) {
-					existing.setImage("static/images/phone/" + submittedImage);
-				}
-			}
-
-			try {
-				productService.save(existing);
-			} catch (Exception e) {
-				model.addAttribute("message", "Lỗi CSDL: Dữ liệu nhập vào không hợp lệ hoặc quá dài!");
-				model.addAttribute("Categories", categoryService.findAll());
-				return "formUpdateProduct";
-			}
+		if (product.getDescription() != null && product.getDescription().length() > 255) {
+			validateForm.rejectValue("description", "product", "Mô tả không được vượt quá 255 ký tự!");
 		}
-		return "redirect:/admin/productManager";
+	}
+
+	private void addDatabaseTextLengthErrors(Product product, BindingResult validateForm) {
+		if (product.getName() != null && product.getName().getBytes(StandardCharsets.UTF_8).length > 100
+				&& validateForm.getFieldError("name") == null) {
+			validateForm.rejectValue("name", "product", "Tên vượt giới hạn byte của database hiện tại. Chạy database/07_product_text_char_semantics.sql để hỗ trợ đủ 100 ký tự.");
+		}
+		if (product.getDescription() != null
+				&& product.getDescription().getBytes(StandardCharsets.UTF_8).length > 255
+				&& validateForm.getFieldError("description") == null) {
+			validateForm.rejectValue("description", "product", "Mô tả vượt giới hạn byte của database hiện tại. Chạy database/07_product_text_char_semantics.sql để hỗ trợ đủ 255 ký tự.");
+		}
 	}
 
 	// =========================================================
@@ -379,6 +408,52 @@ public class AdminController {
 		model.addAttribute("users", userService.findAll());
 		model.addAttribute("totalUsers", userService.countUsers());
 		return "userManager";
+	}
+
+	@GetMapping("/addUser")
+	public String addUser(ModelMap model) {
+		model.addAttribute("userForm", new com.shopmilk.entities.User());
+		return "formUser";
+	}
+
+	@PostMapping("/userManager/save")
+	public String saveUser(@ModelAttribute("userForm") com.shopmilk.entities.User user,
+			@RequestParam("confirmPassword") String confirmPassword,
+			@RequestParam(value = "role", defaultValue = "user") String role,
+			ModelMap model, RedirectAttributes redirectAttrs) {
+		String firstName = user.getFirstName() == null ? "" : user.getFirstName().trim();
+		String lastName = user.getLastName() == null ? "" : user.getLastName().trim();
+		String mail = user.getMail() == null ? "" : user.getMail().trim();
+		String password = user.getPassword() == null ? "" : user.getPassword();
+		String error = null;
+		if (firstName.isEmpty() || lastName.isEmpty()) {
+			error = "Vui lòng nhập đầy đủ họ và tên.";
+		} else if (firstName.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255
+				|| lastName.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+			error = "Họ và tên vượt quá giới hạn lưu trữ 255 byte.";
+		} else if (!mail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+			error = "Vui lòng nhập email hợp lệ.";
+		} else if (mail.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+			error = "Email vượt quá giới hạn lưu trữ 255 byte.";
+		} else if (password.length() < 8 || password.length() > 72) {
+			error = "Mật khẩu cần có từ 8 đến 72 ký tự.";
+		} else if (!password.equals(confirmPassword)) {
+			error = "Mật khẩu xác nhận không khớp.";
+		}
+		if (error != null) {
+			model.addAttribute("message", error);
+			model.addAttribute("userForm", user);
+			return "formUser";
+		}
+		user.setFirstName(firstName);
+		user.setLastName(lastName);
+		if (!userService.createUser(user, role)) {
+			model.addAttribute("message", "Email này đã được sử dụng. Hãy chọn email khác.");
+			model.addAttribute("userForm", user);
+			return "formUser";
+		}
+		redirectAttrs.addFlashAttribute("message", "Đã tạo tài khoản người dùng.");
+		return "redirect:/admin/userManager";
 	}
 
 	@PostMapping("/updateUserRole")

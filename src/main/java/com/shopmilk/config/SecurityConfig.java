@@ -35,12 +35,12 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             .authorizeRequests()
             
             // các resource không cần xác thực
-            .antMatchers("/css/**", "/js/**", "/img/**", "/vendor/**",
+            .antMatchers("/css/**", "/js/**", "/img/**", "/vendor/**", "/static/**", "/storage/**",
                          "/fonts/**", "/summernote-0.8.18-dist/**").permitAll()
 
             .antMatchers("/login", "/register", "/save-ac", "/password", "/password/**").permitAll()
 
-			.antMatchers("/my-orders").authenticated()
+			.antMatchers("/my-orders", "/profile").authenticated()
 
             // Chỉ tài khoản có role ADMIN mới được vào bất kỳ trang quản trị nào.
             .antMatchers("/admin", "/admin/**").hasRole("ADMIN")

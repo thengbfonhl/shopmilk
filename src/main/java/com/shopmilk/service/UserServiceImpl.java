@@ -41,6 +41,37 @@ public class UserServiceImpl implements UserService {
 	}
 
 	@Override
+	public boolean createUser(User user, String role) {
+		String normalizedMail = user.getMail().trim().toLowerCase(java.util.Locale.ROOT);
+		if (userRepo.findUserByEmail(normalizedMail) != null) {
+			return false;
+		}
+		user.setMail(normalizedMail);
+		user.setPassword(passwordEncoder.encode(user.getPassword()));
+		user.setRole("admin".equalsIgnoreCase(role) ? "admin" : "user");
+		userRepo.save(user);
+		return true;
+	}
+
+	@Override
+	public boolean updateProfile(int id, String firstName, String lastName, String mail) {
+		User user = userRepo.findById(id).orElse(null);
+		if (user == null) {
+			return false;
+		}
+		String normalizedMail = mail.trim().toLowerCase(java.util.Locale.ROOT);
+		User existingWithMail = userRepo.findUserByEmail(normalizedMail);
+		if (existingWithMail != null && !existingWithMail.getId().equals(id)) {
+			return false;
+		}
+		user.setFirstName(firstName.trim());
+		user.setLastName(lastName.trim());
+		user.setMail(normalizedMail);
+		userRepo.save(user);
+		return true;
+	}
+
+	@Override
 	public List<User> findAll() {
 		return userRepo.findAll();
 	}

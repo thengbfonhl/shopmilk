@@ -1,5 +1,6 @@
 <%@ page pageEncoding="utf-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
 <%@ taglib uri="http://www.springframework.org/tags/form" prefix="form"%>
 
 <!DOCTYPE html>
@@ -74,7 +75,7 @@
 						<c:if test="${not empty message}">
 							<div class="alert alert-info">${message}</div>
 						</c:if>
-						<form:form action="saveChangeProduct" modelAttribute="productForm" method="post" cssClass="form-horizontal">
+		<form:form action="saveChangeProduct" modelAttribute="productForm" method="post" enctype="multipart/form-data" cssClass="form-horizontal product-form-validation">
 							<div class="form-group">
 								<label class="col-sm-2 control-label" style="font-weight:600; color:#444;">Mã Sản Phẩm</label>
 								<div class="col-sm-8">
@@ -92,11 +93,19 @@
 							<div class="form-group">
 								<label class="col-sm-2 control-label" style="font-weight:600; color:#444;">Tên Sản Phẩm</label>
 								<div class="col-sm-8">
-									<form:input path="name" cssClass="form-control" placeholder="Nhập tên sản phẩm..." style="border-radius:6px; box-shadow:none; border:1px solid #ccc; height:40px;"/>
+									<form:input path="name" id="productName" cssClass="form-control" placeholder="Nhập tên sản phẩm..." style="border-radius:6px; box-shadow:none; border:1px solid #ccc; height:40px;"/>
 									<form:errors path="name" cssClass="text-danger" style="margin-top:5px; display:block;"/>
 								</div>
 							</div>
 							
+							<div class="form-group">
+								<label class="col-sm-2 control-label" style="font-weight:600; color:#444;">Mô Tả</label>
+								<div class="col-sm-8">
+									<form:textarea path="description" id="productDescription" rows="5" cssClass="form-control" placeholder="Nhập mô tả sản phẩm (tối đa 255 ký tự)..." style="border-radius:6px; box-shadow:none; border:1px solid #ccc; resize:vertical;"/>
+									<form:errors path="description" cssClass="text-danger" style="margin-top:5px; display:block;"/>
+								</div>
+							</div>
+
 							<div class="form-group">
 								<label class="col-sm-2 control-label" style="font-weight:600; color:#444;">Đơn Giá</label>
 								<div class="col-sm-8">
@@ -116,14 +125,31 @@
 							<div class="form-group">
 								<label class="col-sm-2 control-label" style="font-weight:600; color:#444;">Hình Ảnh</label>
 								<div class="col-sm-8">
-									<form:input type="file" path="image" cssClass="form-control" style="border-radius:6px; box-shadow:none; border:1px solid #ccc; height:40px; padding-top:8px;"/>
+									<input type="file" name="imageFile" accept="image/*" class="form-control" style="border-radius:6px; box-shadow:none; border:1px solid #ccc; height:40px; padding-top:8px;"/>
+									<c:set var="productImageUrl" value="${pageContext.request.contextPath}/static/images/phone/1.jpg" />
+									<c:if test="${not empty productForm.image}">
+										<c:choose>
+											<c:when test="${fn:startsWith(productForm.image, 'http') or fn:startsWith(productForm.image, '//')}">
+												<c:set var="productImageUrl" value="${productForm.image}" />
+											</c:when>
+											<c:when test="${fn:startsWith(productForm.image, '/')}">
+												<c:set var="productImageUrl" value="${pageContext.request.contextPath}${productForm.image}" />
+											</c:when>
+											<c:otherwise>
+											<c:set var="productImageUrl" value="${pageContext.request.contextPath.concat('/').concat(productForm.image)}" />
+											</c:otherwise>
+										</c:choose>
+									</c:if>
+									<div style="margin-top:12px;">
+										<img id="productImagePreview" src="${productImageUrl}" data-initial-src="${productImageUrl}" alt="Ảnh xem trước sản phẩm" onerror="this.onerror=null;this.src='${pageContext.request.contextPath}/static/images/phone/1.jpg';" style="width:150px;height:150px;object-fit:contain;border:1px solid #ddd;border-radius:6px;background:#fff;padding:6px;" />
+									</div>
 								</div>
 							</div>
 							
 							<div class="form-group" style="margin-top:40px;">
 								<div class="col-sm-offset-2 col-sm-8">
 									<button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #1a73e8, #4facfe); border:none; padding:10px 30px; border-radius:8px; font-weight:600; box-shadow: 0 4px 12px rgba(26,115,232,0.3);"><i class="fa fa-save"></i> Cập Nhật</button>
-									<a href="/admin/productManager.html" class="btn btn-default" style="padding:10px 30px; border-radius:8px; margin-left:10px; font-weight:600;">Hủy Bỏ</a>
+									<a href="/admin/productManager" class="btn btn-default" style="padding:10px 30px; border-radius:8px; margin-left:10px; font-weight:600;">Hủy Bỏ</a>
 								</div>
 							</div>
 						</form:form>
@@ -315,6 +341,8 @@
 	<script src="/static/admin/js/app.min.js"></script>
 	<!-- AdminLTE for demo purposes -->
 	<script src="/static/admin/js/demo.js"></script>
+	<script src="${pageContext.request.contextPath}/static/admin/js/product-image-preview.js"></script>
+	<script src="${pageContext.request.contextPath}/static/admin/js/product-form-validation.js"></script>
 	<!-- page script -->
 	<script>
 		$(function() {

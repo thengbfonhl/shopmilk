@@ -133,7 +133,7 @@
             <div class="box-header with-border">
               <h3 class="box-title"><i class="fa fa-table"></i> Danh Sách Người Dùng</h3>
               <div class="box-tools pull-right">
-                <a href="/register" class="btn btn-success btn-sm">
+                <a href="/admin/addUser" class="btn btn-success btn-sm">
                   <i class="fa fa-plus"></i> Thêm Người Dùng
                 </a>
               </div>
